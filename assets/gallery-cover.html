@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>训练现场 · 卡片封面</title>
+<style>
+  :root {
+    --paper:#f3f0e7; --ink:#14161b; --muted:#6b6f7a; --line:#cfc9ba;
+    --cobalt:#1f3bff; --orange:#ff5a1f; --white:#fffdf8;
+    --serif:"Songti SC","Noto Serif SC","SimSun","STSong",serif;
+    --sans:"Microsoft YaHei","PingFang SC","Noto Sans SC",sans-serif;
+    --mono:"Cascadia Code","Consolas",monospace;
+  }
+  * { box-sizing:border-box; }
+  html,body { width:1200px; height:900px; margin:0; overflow:hidden; }
+  body {
+    background-color:var(--paper);
+    background-image:
+      linear-gradient(to right, rgba(20,22,27,.055) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(20,22,27,.055) 1px, transparent 1px);
+    background-size:30px 30px;
+    color:var(--ink); font-family:var(--sans);
+  }
+  .frame { height:100%; padding:42px 48px 36px; display:flex; flex-direction:column; }
+  header { display:flex; align-items:center; gap:12px; border-bottom:1px solid var(--ink); padding-bottom:12px; }
+  .mark { width:42px; height:42px; background:var(--cobalt); color:#fff; display:grid; place-items:center; font-family:var(--mono); font-size:11px; letter-spacing:.08em; }
+  .brand { font-family:var(--serif); font-size:24px; line-height:1.1; }
+  .brand small { display:block; font-family:var(--mono); font-size:9px; letter-spacing:.15em; color:var(--muted); margin-top:3px; }
+  header .right { margin-left:auto; font-family:var(--mono); font-size:9px; letter-spacing:.1em; color:var(--muted); text-align:right; line-height:1.8; }
+  .main { flex:1; display:grid; grid-template-columns:1.05fr .95fr; gap:30px; align-items:center; }
+  .kicker { margin:0 0 10px; font-family:var(--mono); font-size:10px; letter-spacing:.14em; color:var(--cobalt); }
+  h1 { margin:0; font-family:var(--serif); font-size:92px; line-height:1.02; letter-spacing:-.01em; }
+  h1 .m { position:relative; display:inline-block; color:var(--cobalt); }
+  h1 .m::after { content:""; position:absolute; left:0; right:.18em; bottom:-.06em; height:.11em; background:var(--orange); transform:rotate(-1deg); z-index:-1; }
+  .sub { margin:16px 0 0; font-size:22px; line-height:1.6; color:#3b3f49; }
+  .tags { display:flex; flex-wrap:wrap; gap:6px; margin-top:22px; }
+  .tags span { font-family:var(--mono); font-size:10px; padding:5px 8px; border:1px solid var(--line); background:var(--white); color:var(--muted); }
+  .console { background:#12141a; color:#f3f0e7; border:1px solid var(--ink); padding:16px; box-shadow:7px 7px 0 rgba(20,22,27,.16); }
+  .chead { display:flex; align-items:center; gap:7px; font-family:var(--mono); font-size:9px; letter-spacing:.1em; color:#a9adb9; padding-bottom:10px; border-bottom:1px solid rgba(243,240,231,.16); }
+  .dot { width:6px; height:6px; border-radius:50%; background:var(--orange); }
+  .cprompt { margin:14px 0 12px; font-family:var(--mono); font-size:16px; color:#fff; }
+  .cursor { display:inline-block; width:7px; height:15px; background:var(--orange); vertical-align:-2px; margin-left:2px; }
+  .row { display:grid; grid-template-columns:58px 1fr 34px; gap:8px; align-items:center; font-family:var(--mono); font-size:10px; color:#c9ccd4; margin-bottom:9px; }
+  .row i { height:7px; background:rgba(243,240,231,.13); position:relative; display:block; }
+  .row i::after { content:""; position:absolute; inset:0 auto 0 0; width:var(--w); background:var(--cobalt); }
+  .row:first-of-type i::after { background:var(--orange); }
+  .row b { font-weight:400; text-align:right; color:#8f928b; }
+  .note { margin-top:10px; padding-top:10px; border-top:1px solid rgba(243,240,231,.16); font-family:var(--mono); font-size:8.5px; line-height:1.6; color:#6f7480; }
+  .steps { display:grid; grid-template-columns:repeat(4,1fr); border:1px solid var(--ink); background:var(--white); margin-top:18px; }
+  .step { display:flex; align-items:center; gap:10px; padding:10px 14px; border-right:1px solid var(--ink); }
+  .step:last-child { border-right:0; }
+  .step em { font-style:normal; width:28px; height:28px; border:1px solid var(--ink); display:grid; place-items:center; font-family:var(--mono); font-size:10px; }
+  .step:nth-child(3) em { background:var(--cobalt); color:#fff; border-color:var(--cobalt); }
+  .step:nth-child(4) em { background:var(--orange); color:#fff; border-color:var(--orange); }
+  .step b { font-family:var(--serif); font-size:18px; display:block; line-height:1.1; }
+  .step small { font-family:var(--mono); font-size:8px; color:var(--muted); }
+</style>
+</head>
+<body>
+<div class="frame">
+  <header>
+    <div class="mark">TFN</div>
+    <div class="brand">训练现场<small>INTERACTIVE COURSEWARE</small></div>
+    <div class="right">从 DeepSeek V4.1 技术报告出发<br>2026.12 · fengq-studio</div>
+  </header>
+  <div class="main">
+    <div>
+      <p class="kicker">互动课件 · 研报分析</p>
+      <h1>模型是怎么<br><span class="m">练出来的</span></h1>
+      <p class="sub">从 DeepSeek V4.1 到多 Agent 协作</p>
+      <div class="tags"><span>45T token</span><span>552B 参数</span><span>1M 上下文</span><span>890 B KV</span></div>
+    </div>
+    <div class="console">
+      <div class="chead"><span class="dot"></span>推理控制台 <span style="margin-left:auto;color:#6f7480">示意数据</span></div>
+      <div class="cprompt">DeepSeek V4.1 是一个<span class="cursor"></span></div>
+      <div class="row"><span>多模态</span><i style="--w:50%"></i><b>50%</b></div>
+      <div class="row"><span>开源</span><i style="--w:31%"></i><b>31%</b></div>
+      <div class="row"><span>推理</span><i style="--w:16%"></i><b>16%</b></div>
+      <div class="row"><span>写作</span><i style="--w:3%"></i><b>3%</b></div>
+      <div class="note">点一个词，看它怎么续写。概率按温度重新归一化。</div>
+    </div>
+  </div>
+  <div class="steps">
+    <div class="step"><em>1</em><div><b>读</b><small>45T TOKEN 预训练</small></div></div>
+    <div class="step"><em>2</em><div><b>学</b><small>SFT 看标准答案</small></div></div>
+    <div class="step"><em>3</em><div><b>练</b><small>GRPO 自己试错</small></div></div>
+    <div class="step"><em>4</em><div><b>教</b><small>OPD 老师补课</small></div></div>
+  </div>
+</div>
+</body>
+</html>
