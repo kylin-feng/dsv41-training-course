@@ -4,6 +4,8 @@
 
 把“预训练、GRPO 强化学习、多 Agent 协作”这些论文里的词，拆成可以点、可以拖、可以自己试一遍的小实验。
 
+**在线预览**：https://kylin-feng.github.io/dsv41-training-course/
+
 ![封面](assets/cover.png)
 
 ---
@@ -139,9 +141,10 @@ dsv41-course/
 
 ---
 
-## 发布
+## 在线预览与发布
 
-- 互动课件：ViceMe 作品广场（发布后补充链接）
+- GitHub Pages：https://kylin-feng.github.io/dsv41-training-course/
+- ViceMe 作品广场：草稿已创建，等待平台接口恢复后发布
 - 研报全文：本仓库 `research-report.md`
 
 ---
