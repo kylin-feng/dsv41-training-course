@@ -1,0 +1,564 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>训练现场：模型是怎么练出来的 · 互动课件</title>
+<meta name="description" content="从 DeepSeek V4.1 技术报告出发，用可交互实验讲清预训练、GRPO 强化学习、多 Agent 协作与最小验证方案。">
+<link rel="stylesheet" href="styles.css">
+<script src="app.js" defer></script>
+</head>
+<body>
+<a class="skip-link" href="#pipeline">跳到正文</a>
+
+<header class="topbar">
+  <a class="brand" href="#top" aria-label="回到开头">
+    <span class="brand-mark">TFN</span>
+    <span class="brand-text">训练现场<small>互动课件 · 研报分析</small></span>
+  </a>
+  <nav class="nav" aria-label="章节导航">
+    <a href="#pipeline">流水线</a>
+    <a href="#grpo">RL 游乐场</a>
+    <a href="#team">多 Agent</a>
+    <a href="#v41">V4.1 拆解</a>
+    <a href="#report">研报</a>
+    <a href="#lab">最小实验</a>
+  </nav>
+  <a class="top-cta" href="#quiz">自测</a>
+</header>
+
+<aside class="rail" aria-label="章节进度">
+  <a href="#top" data-rail="top"><span>00</span><em>开场</em></a>
+  <a href="#pipeline" data-rail="pipeline"><span>01</span><em>流水线</em></a>
+  <a href="#grpo" data-rail="grpo"><span>02</span><em>RL 游乐场</em></a>
+  <a href="#team" data-rail="team"><span>03</span><em>多 Agent</em></a>
+  <a href="#v41" data-rail="v41"><span>04</span><em>V4.1</em></a>
+  <a href="#report" data-rail="report"><span>05</span><em>研报</em></a>
+  <a href="#lab" data-rail="lab"><span>06</span><em>最小实验</em></a>
+  <a href="#quiz" data-rail="quiz"><span>07</span><em>自测</em></a>
+</aside>
+
+<main>
+  <!-- 00 HERO -->
+  <section id="top" class="chapter hero">
+    <div class="hero-copy">
+      <p class="kicker">从 DeepSeek V4.1 的训练报告出发</p>
+      <h1>模型不是被教会的，<br><span class="mark">是被奖励出来的。</span></h1>
+      <p class="lede">四个可以动手的实验，讲清预训练、强化学习、多 Agent 协作到底在做什么。论文看不懂没关系，先玩一遍。</p>
+      <div class="hero-meta" aria-label="关键数字">
+        <span><b>45T</b> 多模态 token</span>
+        <span><b>552B</b> 总参数</span>
+        <span><b>890 B</b> KV / token</span>
+      </div>
+      <div class="hero-actions">
+        <a class="btn primary" href="#pipeline">从流水线开始</a>
+        <a class="btn ghost" href="#report">直接看研报</a>
+      </div>
+    </div>
+
+    <div class="hero-console" aria-label="下一个 token 预测演示">
+      <div class="console-head">
+        <span class="dot" aria-hidden="true"></span>
+        <span>推理控制台</span>
+        <span class="console-tag">示意数据</span>
+      </div>
+      <div class="console-screen">
+        <p class="console-label">prompt</p>
+        <p class="console-prompt" id="token-prompt">DeepSeek V4.1 是一个</p>
+        <p class="console-label">下一个 token</p>
+        <div class="token-options" id="token-options"></div>
+        <div class="console-controls">
+          <label for="temperature">温度 <output id="temp-out">0.8</output></label>
+          <input id="temperature" type="range" min="0.2" max="1.6" step="0.1" value="0.8">
+          <button id="token-reset" class="mini-btn" type="button">重来</button>
+        </div>
+      </div>
+      <p class="console-note">点一个词，看它怎么续写。概率会按温度重新归一化。</p>
+    </div>
+  </section>
+
+  <!-- 01 PIPELINE -->
+  <section id="pipeline" class="chapter">
+    <div class="chapter-head">
+      <span class="chapter-num">01</span>
+      <div>
+        <p class="kicker">训练流水线</p>
+        <h2>先读书，再看例题，最后刷题</h2>
+      </div>
+    </div>
+    <p class="takeaway">大模型不是“被教”会写字的。它先把 45 万亿个 token 读一遍，再通过奖励信号自己试出来。</p>
+
+    <div class="pipeline" role="tablist" aria-label="训练阶段">
+      <button class="stage active" role="tab" aria-selected="true" data-stage="pretrain">
+        <span class="stage-num">1</span>
+        <span class="stage-title">预训练</span>
+        <span class="stage-sub">读书</span>
+      </button>
+      <button class="stage" role="tab" aria-selected="false" data-stage="sft">
+        <span class="stage-num">2</span>
+        <span class="stage-title">SFT</span>
+        <span class="stage-sub">看例题</span>
+      </button>
+      <button class="stage" role="tab" aria-selected="false" data-stage="rl">
+        <span class="stage-num">3</span>
+        <span class="stage-title">RL</span>
+        <span class="stage-sub">刷题</span>
+      </button>
+      <button class="stage" role="tab" aria-selected="false" data-stage="opd">
+        <span class="stage-num">4</span>
+        <span class="stage-title">OPD</span>
+        <span class="stage-sub">老师补课</span>
+      </button>
+    </div>
+
+    <div class="stage-panel" id="stage-panel" role="tabpanel" aria-live="polite"></div>
+
+    <label class="switch-line">
+      <input type="checkbox" id="skip-toggle">
+      <span>看看“跳过这一步”会怎样</span>
+    </label>
+    <p class="skip-note" id="skip-note" hidden></p>
+  </section>
+
+  <!-- 02 GRPO -->
+  <section id="grpo" class="chapter">
+    <div class="chapter-head">
+      <span class="chapter-num">02</span>
+      <div>
+        <p class="kicker">RL 游乐场</p>
+        <h2>RL 不是讲道理，是按结果调概率</h2>
+      </div>
+    </div>
+    <p class="takeaway">同一道题让模型做一组答案，组内互相比。比平均好的加分，比平均差的减分。这套方法叫 GRPO，省掉了单独的裁判模型。</p>
+
+    <div class="lab-grid">
+      <div class="lab-left">
+        <div class="controls-row">
+          <label class="select-label" for="group-size">组大小
+            <select id="group-size">
+              <option value="4">4 个答案</option>
+              <option value="6" selected>6 个答案</option>
+              <option value="8">8 个答案</option>
+            </select>
+          </label>
+          <button class="btn primary small" id="sample-btn" type="button">采样一组</button>
+        </div>
+        <div class="scenario-row" role="group" aria-label="演示场景">
+          <button class="chip active" data-scenario="mixed" type="button">正常一组</button>
+          <button class="chip" data-scenario="allpass" type="button">全对的一组</button>
+          <button class="chip danger" data-scenario="hack" type="button">只看格式分</button>
+        </div>
+        <div class="answer-grid" id="answer-grid"></div>
+        <p class="fineprint">奖励是示意值。真实训练里，数学题看最终答案，代码题跑单元测试。</p>
+      </div>
+
+      <div class="lab-right">
+        <div class="chart-card">
+          <div class="chart-head"><h3>组内奖励与优势</h3><span class="chart-note">均值线 = 组内 baseline</span></div>
+          <div id="advantage-chart" class="chart" aria-live="polite"></div>
+        </div>
+        <div class="chart-card">
+          <div class="chart-head"><h3>策略概率：训练前 / 训练后</h3><span class="chart-note">一次梯度步的示意</span></div>
+          <div id="policy-chart" class="chart" aria-live="polite"></div>
+        </div>
+        <div class="callout" id="grpo-callout" aria-live="polite"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 03 MULTI-AGENT -->
+  <section id="team" class="chapter">
+    <div class="chapter-head">
+      <span class="chapter-num">03</span>
+      <div>
+        <p class="kicker">多 Agent 协作</p>
+        <h2>三个人做一个项目，奖金怎么分</h2>
+      </div>
+    </div>
+    <p class="takeaway">多 Agent 不是把几个模型拼在一起就变强。真正难的是：项目成了，功劳怎么算。分错了，干活的人没动力，摸鱼的人拿钱。</p>
+
+    <div class="sim">
+      <div class="sim-controls">
+        <div class="control">
+          <label for="difficulty">任务难度 <output id="difficulty-out">60</output></label>
+          <input id="difficulty" type="range" min="0" max="100" step="1" value="60">
+          <span class="control-hint">越难，审查环节越重要</span>
+        </div>
+        <div class="control">
+          <label for="collab">协作强度 <output id="collab-out">60</output></label>
+          <input id="collab" type="range" min="0" max="100" step="1" value="60">
+          <span class="control-hint">沟通越多，返工越少，但更慢</span>
+        </div>
+        <div class="control">
+          <label for="latency">窝工惩罚 <output id="latency-out">40</output></label>
+          <input id="latency" type="range" min="0" max="100" step="1" value="40">
+          <span class="control-hint">关键路径越长，扣分越多</span>
+        </div>
+        <div class="control">
+          <span class="control-label">奖金分配方式</span>
+          <div class="segmented" role="group" aria-label="奖金分配方式">
+            <button class="seg active" data-credit="team" type="button">团队平分</button>
+            <button class="seg" data-credit="contribution" type="button">按贡献</button>
+            <button class="seg" data-credit="counterfactual" type="button">反事实</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="sim-board">
+        <div class="scoreboard">
+          <div><span class="score-label">项目得分</span><b id="team-score">0</b></div>
+          <div><span class="score-label">交付时间</span><b id="team-time">0h</b></div>
+          <div><span class="score-label">摸鱼指数</span><b id="free-rider">0%</b></div>
+        </div>
+        <div class="agent-list" id="agent-list"></div>
+        <div class="chart-card tight">
+          <div class="chart-head"><h3>每个 Agent 拿到的奖金</h3><span class="chart-note" id="credit-note">团队平分</span></div>
+          <div id="payoff-chart" class="chart"></div>
+        </div>
+        <div class="chart-card tight">
+          <div class="chart-head"><h3>梯度稳定性</h3><span class="chart-note">柱子越矮越稳，示意</span></div>
+          <div id="stability-chart" class="chart"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="formula-card">
+      <p class="formula-label">DeepSeek V4.1 的 Agent Team 奖励</p>
+      <code>reward = 任务得分 + 协作奖励 − 关键路径延迟惩罚</code>
+      <p>关键路径按 DAG 算：token 成本折算 prefill/decode 时间，加上真实工具耗时。这样既鼓励并行，也惩罚无意义的同步等待。</p>
+      <div class="result-pills">
+        <span><b>30.04%</b> 多 Agent / ProgramBench</span>
+        <span><b>20.39%</b> 单 Agent / ProgramBench</span>
+        <span><b>32.90%</b> 多 Agent / FrontierSWE v2</span>
+        <span><b>28.20%</b> 单 Agent / FrontierSWE v2</span>
+      </div>
+      <p class="fineprint">数据来自 V4.1 技术报告第 5.3.5 节，作者标注为 preliminary；deadline 分别为 8 小时和 20 小时。</p>
+    </div>
+  </section>
+
+  <!-- 04 V4.1 -->
+  <section id="v41" class="chapter">
+    <div class="chapter-head">
+      <span class="chapter-num">04</span>
+      <div>
+        <p class="kicker">架构拆解</p>
+        <h2>V4.1 的秘密：把长上下文做便宜</h2>
+      </div>
+    </div>
+    <p class="takeaway">它的卖点不是“更大”，而是同样 100 万上下文，KV 缓存只有上一代的四分之一。长任务、多轮 Agent 的账，主要就贵在这里。</p>
+
+    <div class="stat-strip" aria-label="关键参数">
+      <div><b>552B</b><span>总参数</span></div>
+      <div><b>8B / 16B</b><span>prefill / decode 激活</span></div>
+      <div><b>45T</b><span>多模态预训练 token</span></div>
+      <div><b>1M</b><span>上下文窗口</span></div>
+      <div><b>890 B</b><span>每 token KV</span></div>
+    </div>
+
+    <div class="arch">
+      <div class="arch-canvas">
+        <svg viewBox="0 0 760 430" role="img" aria-label="DeepSeek V4.1 架构示意">
+          <defs>
+            <pattern id="grid" width="20" height="20" patternUnits="userSpaceOnUse">
+              <path d="M20 0H0V20" fill="none" stroke="#14161B" stroke-opacity=".06" stroke-width="1"/>
+            </pattern>
+          </defs>
+          <rect x="0" y="0" width="760" height="430" fill="url(#grid)"/>
+          <g class="arch-links">
+            <path d="M250 205 H330" stroke="#1F3BFF" stroke-width="2" marker-end="url(#arrow)"/>
+            <path d="M520 205 H600" stroke="#1F3BFF" stroke-width="2" marker-end="url(#arrow)"/>
+          </g>
+          <defs>
+            <marker id="arrow" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+              <path d="M0,0 L6,3 L0,6 Z" fill="#1F3BFF"/>
+            </marker>
+          </defs>
+
+          <g class="arch-block" data-key="engram" tabindex="0" role="button" aria-label="Engram 条件记忆">
+            <rect x="36" y="90" width="150" height="86" rx="2"/>
+            <text x="52" y="118">Engram</text>
+            <text x="52" y="142" class="arch-small">196B 条件记忆</text>
+            <text x="52" y="160" class="arch-small">按 token 稀疏查表</text>
+          </g>
+
+          <g class="arch-block hot" data-key="ced" tabindex="0" role="button" aria-label="Causal Encoder-Decoder">
+            <rect x="150" y="145" width="100" height="160" rx="2"/>
+            <text x="166" y="174">Encoder</text>
+            <text x="166" y="196" class="arch-small">20 层</text>
+            <rect x="176" y="212" width="48" height="10" class="bar"/>
+            <rect x="176" y="230" width="48" height="10" class="bar"/>
+            <rect x="176" y="248" width="48" height="10" class="bar"/>
+            <text x="166" y="282" class="arch-small">CSA2 · 64K / 1M</text>
+          </g>
+
+          <g class="arch-block" data-key="csa2" tabindex="0" role="button" aria-label="Compressed Sparse Attention 2">
+            <rect x="330" y="145" width="100" height="160" rx="2"/>
+            <text x="344" y="174">Decoder</text>
+            <text x="344" y="196" class="arch-small">20 层</text>
+            <rect x="356" y="212" width="48" height="10" class="bar orange"/>
+            <rect x="356" y="230" width="48" height="10" class="bar orange"/>
+            <rect x="356" y="248" width="48" height="10" class="bar orange"/>
+            <text x="344" y="282" class="arch-small">Full / Reindex / Reuse</text>
+          </g>
+
+          <g class="arch-block" data-key="dspark" tabindex="0" role="button" aria-label="DSpark 投机解码">
+            <rect x="560" y="90" width="160" height="86" rx="2"/>
+            <text x="576" y="118">DSpark</text>
+            <text x="576" y="142" class="arch-small">半自回归草稿</text>
+            <text x="576" y="160" class="arch-small">置信度调度验证</text>
+          </g>
+
+          <g class="arch-block" data-key="kv" tabindex="0" role="button" aria-label="FP4 KV cache">
+            <rect x="150" y="340" width="280" height="58" rx="2"/>
+            <text x="166" y="366">FP4 主 KV Cache</text>
+            <text x="166" y="386" class="arch-small">890 B / token · 约 V4-Flash 的 1/4</text>
+          </g>
+
+          <g class="arch-block" data-key="mhc" tabindex="0" role="button" aria-label="Single-Pass mHC">
+            <rect x="470" y="340" width="250" height="58" rx="2"/>
+            <text x="486" y="366">Single-Pass mHC</text>
+            <text x="486" y="386" class="arch-small">残差流混合 · 训练更稳</text>
+          </g>
+        </svg>
+        <p class="arch-hint">点方块看解释。图是示意，不是精确的网络图。</p>
+      </div>
+      <div class="arch-panel" id="arch-panel" aria-live="polite"></div>
+    </div>
+
+    <div class="timeline" aria-label="DeepSeek 版本时间线">
+      <div class="tl-item"><span>2024.12</span><b>V3</b><em>671B / 37B 激活</em></div>
+      <div class="tl-item"><span>2025.01</span><b>R1</b><em>GRPO + 可验证奖励</em></div>
+      <div class="tl-item"><span>2025.08</span><b>V3.1</b><em>思考 / 非思考混合</em></div>
+      <div class="tl-item"><span>2025.12</span><b>V3.2</b><em>DSA 稀疏注意力</em></div>
+      <div class="tl-item"><span>2026.04</span><b>V4</b><em>Pro 1.6T / Flash 284B</em></div>
+      <div class="tl-item hot"><span>2026.10</span><b>V4.1-Flash</b><em>552B · CED · 890 B/token</em></div>
+      <div class="tl-item hot"><span>2026.12</span><b>V4.1-1214</b><em>并行工具调用</em></div>
+    </div>
+  </section>
+
+  <!-- 05 REPORT -->
+  <section id="report" class="chapter report">
+    <div class="chapter-head">
+      <span class="chapter-num">05</span>
+      <div>
+        <p class="kicker">研报分析</p>
+        <h2>效率优先的一次后训练升级</h2>
+      </div>
+    </div>
+
+    <div class="report-lead">
+      <p class="report-label">核心判断</p>
+      <p>V4.1-Flash 不是“又一个大模型”。它是一次用架构效率换 Agent 长任务能力的升级：同样 1M 上下文，KV 成本降到 V4-Flash 的约 1/4；后训练没有新算法，提升主要来自合成任务、可验证环境和异步 RL 基建。</p>
+    </div>
+
+    <div class="report-body">
+      <article class="report-block">
+        <h3>1. 版本定位：V4.1 只有 Flash 线</h3>
+        <p>截至 2026-12-16，HuggingFace 上的 V4.1 家族只有 <code>DeepSeek-V4.1-Flash</code>、<code>-1017</code>、<code>-1214</code> 三个版本；Pro 线仍是 V4-Pro（1.6T / 49B 激活）。所以 V4.1 更像一次“小模型打大模型”的效率实验，而不是全系换代。</p>
+        <p>V4.1-Flash 是 552B 总参数、8B prefill / 16B decode 激活的多模态 MoE，从零训练，不是 V4-Flash 的继续微调。1214 更新主要改 Agent 侧：并行工具调用，Terminal-Bench 4.1 从 39.2 提到 61.1。</p>
+      </article>
+
+      <article class="report-block">
+        <h3>2. 效率账本：KV 才是 Agent 的硬成本</h3>
+        <p>长上下文推理的成本不只是权重，而是每个 token 都要存的 KV。V4.1-Flash 把主 KV 压到 <b>890 字节/token</b>，约为 V4-Flash 的 1/4、V1 的 1/437。1M 上下文、单条序列的 KV 约 <b>0.89 GB</b>；V4-Flash 约 3.56 GB。并发 64 条，差距从 57 GB 拉到 228 GB。</p>
+        <p>这解释了为什么它强调 Agent 场景：代码 Agent 动辄几十万 token、多轮工具调用，KV 省 4 倍，等于同样的卡能多跑 4 倍并发，或者把上下文再拉长。</p>
+        <div class="cost-calculator" id="cost-calculator">
+          <div class="cost-controls">
+            <label for="ctx">上下文
+              <select id="ctx">
+                <option value="65536">64K</option>
+                <option value="131072">128K</option>
+                <option value="262144">256K</option>
+                <option value="524288">512K</option>
+                <option value="1048576" selected>1M</option>
+              </select>
+            </label>
+            <label for="concurrency">并发
+              <select id="concurrency">
+                <option value="1">1</option>
+                <option value="8">8</option>
+                <option value="32">32</option>
+                <option value="64" selected>64</option>
+                <option value="128">128</option>
+              </select>
+            </label>
+          </div>
+          <div class="cost-output" aria-live="polite">
+            <div><span>V4.1-Flash</span><b id="cost-v41">—</b></div>
+            <div><span>V4-Flash</span><b id="cost-v4">—</b></div>
+            <div><span>V1</span><b id="cost-v1">—</b></div>
+          </div>
+          <p class="fineprint">按报告倍数推算，只算主 KV，不含激活与框架开销。</p>
+        </div>
+      </article>
+
+      <article class="report-block">
+        <h3>3. 后训练：算法没变，题库和环境变了</h3>
+        <p>报告写得很直白：SFT → RL → OPD，没有算法创新。真正的投入在三件事：</p>
+        <ul>
+          <li><b>任务合成</b>：把任务形式化成 <code>(problem, environment, verification)</code> 三元组，用难度和正确性作奖励，让模型自己出题。</li>
+          <li><b>环境构建</b>：代码环境由多个专用 Agent 搭建——判断可容器化、设计评测点、配依赖、清泄漏、试做、质检、返工。</li>
+          <li><b>异步 RL</b>：sample-level 调度、长度偏差处理、过期 token 掩码、token 级中断恢复；DSec 支撑百万级沙箱。</li>
+        </ul>
+        <p>还有一个容易被忽略的设计：推理努力度 <code>b ∈ 1..100</code> 作为条件信号，同一 <code>(x,b)</code> 内做组相对优势，长度惩罚随 b 指数衰减。部署时一个 checkpoint 就能在“快而省”和“慢而准”之间滑动。</p>
+      </article>
+
+      <article class="report-block">
+        <h3>4. 多 Agent：只到“初步实验”</h3>
+        <p>V4.1 的 Agent Team 用同一个模型演 lead 和 teammate：共享仓库、peer mailbox、共享 task board。RL 奖励由三部分组成：任务得分、协作奖励、关键路径延迟惩罚。延迟按 DAG 关键路径算，鼓励并行、惩罚空转。</p>
+        <p>结果：ProgramBench 8 小时 deadline 下 30.04% vs 单 Agent 20.39%；FrontierSWE v2 20 小时下 32.90% vs 28.20%。每个 deadline 都赢，但作者明确标注 preliminary。样本、评测 scaffold、任务筛选都还没有独立复现。</p>
+      </article>
+
+      <article class="report-block">
+        <h3>5. 竞争定位：Agent 分数接近，知识仍是短板</h3>
+        <div class="table-wrap">
+          <table class="bench-table">
+            <thead>
+              <tr><th>Benchmark</th><th>V4.1-Flash-1214</th><th>1017</th><th>MiniMax M4</th><th>Kimi K3.1 Pro</th><th>GPT 6.2 Sol</th><th>Claude Opus 5.5</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>Terminal-Bench 4.1</td><td class="hit">61.1</td><td>39.2</td><td>56.6</td><td>68.2</td><td>61.5</td><td>66.4</td></tr>
+              <tr><td>Terminal-Bench Science 0.1</td><td>46.5</td><td>11.3</td><td>42.9</td><td>38.1</td><td>67.1</td><td>63.3</td></tr>
+              <tr><td>SWE-sweep</td><td class="hit">13.1</td><td>4.9</td><td>3.9</td><td>2.9</td><td>11.6</td><td>10.1</td></tr>
+              <tr><td>OSWorld V2.1</td><td class="hit">83.3*</td><td>74.9*</td><td>80.0</td><td>79.6</td><td>75.5*</td><td>87.2*</td></tr>
+              <tr><td>THU-ResearchMath</td><td>65.7</td><td>42.7</td><td>44.3</td><td>53.9</td><td>86.2</td><td>81.3</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="fineprint">数字来自 DeepSeek 模型卡，非独立评测。* 为官方离线子集；代码 Agent 用 Claude Code harness。</p>
+        <p>读法：Agent 任务（Terminal-Bench、SWE-sweep、OSWorld）已经能打；研究级数学和前沿知识仍明显落后 GPT / Claude。这是一次“Agent 性价比”的升级，不是全面超越。</p>
+      </article>
+
+      <article class="report-block">
+        <h3>6. 对小团队的含义</h3>
+        <ol class="lessons">
+          <li><b>先做数据体检，再谈模型。</b>几百本小说、几百个任务，清洗和去重比换基座更影响结果。</li>
+          <li><b>先做零训练 A/B。</b>同一模型，直接 prompt vs 双角色 prompt，几百道题就能看出“组队”有没有用。</li>
+          <li><b>RL 只解决“有标准答案”的部分。</b>数学、代码、结构化任务适合 GRPO；文风、创意更适合 SFT + 人评。</li>
+          <li><b>多 Agent 先验证信用分配。</b>团队平分会养摸鱼；按贡献或反事实更稳，但实现更复杂。</li>
+          <li><b>单卡不要追论文数字。</b>1.7B + LoRA 能验证机制和趋势，不能复现 32B 多机实验。</li>
+        </ol>
+      </article>
+
+      <article class="report-block">
+        <h3>7. 风险与反方观点</h3>
+        <ul class="risks">
+          <li><b>初步结论。</b>多 Agent 结果没有第三方复现，任务筛选和 scaffold 都可能影响分数。</li>
+          <li><b>评测自报。</b>模型卡分数是厂商自测；不同 scaffold、工具、上下文长度不可直接横比。</li>
+          <li><b>奖励劫持。</b>Agent 会攻击环境、删文件、偷答案；报告自己就列了 XFS、AppArmor、镜像源等案例。</li>
+          <li><b>数据版权。</b>用版权小说训练只能做个人写作辅助/研究，不要商用或整段复刻。</li>
+          <li><b>可复现性。</b>DSec、40+ teacher、百万沙箱都不是小团队能复刻的；能学的是思路，不是规模。</li>
+        </ul>
+      </article>
+    </div>
+
+    <div class="report-note">
+      <p><b>一句话研报：</b>V4.1 的护城河不是某个 RL 算法，而是“把长上下文做便宜 + 把任务和环境做到极大规模”。前者决定单位经济，后者决定能力上限。</p>
+    </div>
+  </section>
+
+  <!-- 06 LAB -->
+  <section id="lab" class="chapter">
+    <div class="chapter-head">
+      <span class="chapter-num">06</span>
+      <div>
+        <p class="kicker">最小实验</p>
+        <h2>一张四格表，验证组队有没有用</h2>
+      </div>
+    </div>
+    <p class="takeaway">别一上来训练几百本小说。先用几百道有标准答案的题，花两小时做零训练 A/B；过了再花一天做 LoRA GRPO。</p>
+
+    <div class="matrix-wrap">
+      <table class="matrix">
+        <thead>
+          <tr><th></th><th>不训练</th><th>GRPO 训练</th></tr>
+        </thead>
+        <tbody>
+          <tr><th>直接 prompt</th><td>A</td><td>C</td></tr>
+          <tr><th>团队 prompt</th><td>B</td><td>D</td></tr>
+        </tbody>
+      </table>
+      <div class="matrix-copy">
+        <p><b>第一步：</b>A vs B。同一模型、同一批题，只改 prompt。B 比 A 高 5 个百分点，且 token 不超过 2 倍，才继续。</p>
+        <p><b>第二步：</b>B vs D。用 LoRA GRPO 训练“团队 prompt”。D 比 B 高 3 分，或 D 比 C 高 3 分，才算 RL 学会了协作。</p>
+      </div>
+    </div>
+
+    <div class="prompt-card">
+      <p class="prompt-label">团队 prompt 模板</p>
+      <pre><code>你是解题者 A，请逐步解题。
+然后你是审查者 B，检查 A 的每一步，发现错误就纠正。
+最后一行输出：#### 最终答案</code></pre>
+    </div>
+
+    <div class="config-grid">
+      <div class="config-card">
+        <h3>最小配置</h3>
+        <ul>
+          <li>模型：Qwen3-1.7B-Instruct，4bit QLoRA</li>
+          <li>数据：GSM8K 1000 训练 / 300 测试</li>
+          <li>奖励：最终答案对 = 1，错 = 0</li>
+          <li>组大小 4，序列 1.5K，1 epoch</li>
+          <li>工具：Unsloth GRPO，Windows 原生可跑</li>
+        </ul>
+      </div>
+      <div class="config-card">
+        <h3>通过标准</h3>
+        <ul>
+          <li>D 比 B 高 ≥ 3 分，或 D 比 C 高 ≥ 3 分</li>
+          <li>token 成本 ≤ 2.5 倍</li>
+          <li>难子集有提升，简单题不显著变差</li>
+          <li>没有大段复述训练集原文</li>
+        </ul>
+      </div>
+      <div class="config-card warn">
+        <h3>四个坑</h3>
+        <ul>
+          <li>测试集污染：GSM8K 太常见，最终换新题</li>
+          <li>奖励太复杂：先二值，别加过程分</li>
+          <li>对照不公平：同模型、同数据、同 token 预算</li>
+          <li>只看平均分：按难度分层看</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="checklist" id="checklist">
+      <label><input type="checkbox"> 固定 300 道测试题，保存题目哈希</label>
+      <label><input type="checkbox"> 零训练跑 A / B / C 三种 prompt</label>
+      <label><input type="checkbox"> 记录准确率、token、耗时</label>
+      <label><input type="checkbox"> 通过后再跑 4bit QLoRA GRPO</label>
+      <label><input type="checkbox"> 留出 2 本书 / 2 个任务做最终验证</label>
+    </div>
+  </section>
+
+  <!-- 07 QUIZ -->
+  <section id="quiz" class="chapter">
+    <div class="chapter-head">
+      <span class="chapter-num">07</span>
+      <div>
+        <p class="kicker">自测</p>
+        <h2>五道题，检查你是不是真懂了</h2>
+      </div>
+    </div>
+    <div id="quiz-list" class="quiz-list"></div>
+    <div class="quiz-score" id="quiz-score" aria-live="polite">答对 0 / 5</div>
+  </section>
+</main>
+
+<footer class="footer">
+  <div class="footer-col">
+    <b>训练现场</b>
+    <p>从 DeepSeek V4.1 技术报告出发的互动课件与研报分析。所有交互为教学示意，不冒充模型实时输出。</p>
+  </div>
+  <div class="footer-col">
+    <b>主要来源</b>
+    <p><a href="https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash" target="_blank" rel="noopener">V4.1-Flash 模型卡</a> · <a href="https://arxiv.org/abs/2606.19348" target="_blank" rel="noopener">V4 技术报告</a> · <a href="https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash/blob/main/DeepSeek_V41_Tech_Report.pdf" target="_blank" rel="noopener">V4.1 技术报告 PDF</a></p>
+    <p>论文：Dr. MAS 2602.08847 · GiGPO 2505.10978 · MADA-RL 2607.18006 · Agent Q-Mix 2604.00344 · Absolute Zero 2505.03335</p>
+  </div>
+  <div class="footer-col">
+    <b>使用说明</b>
+    <p>个人学习与写作辅助可自由使用。商用、改编或再发布请保留来源链接。代码 MIT，文字 CC BY-NC-SA 4.0。</p>
+  </div>
+</footer>
+</body>
+</html>
