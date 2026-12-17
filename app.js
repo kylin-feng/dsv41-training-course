@@ -821,6 +821,11 @@
     }, { rootMargin: '0px 0px -12% 0px', threshold: 0.05 });
     sections.forEach((s) => io.observe(s));
 
+    if (location.hash) {
+      const target = document.getElementById(location.hash.slice(1));
+      if (target && target.classList.contains('chapter')) target.classList.add('in');
+    }
+
     const railLinks = $$('.rail a');
     const railIO = new IntersectionObserver((entries) => {
       entries.forEach((entry) => {
@@ -833,7 +838,7 @@
   }
 
   /* =========================================================
-     9. Screenshot mode (?shot=hero|grpo|team|v41|report|lab)
+     9. Screenshot mode (?shot=hero|grpo|team|v41|3d|report|lab)
      ========================================================= */
 
   function applyShotMode() {
@@ -856,7 +861,7 @@
     document.head.appendChild(style);
     document.body.dataset.shot = shot;
 
-    const map = { hero: 'top', grpo: 'grpo', team: 'team', v41: 'v41', report: 'report', lab: 'lab' };
+    const map = { hero: 'top', grpo: 'grpo', team: 'team', v41: 'v41', '3d': 'lab3d', report: 'report', lab: 'lab' };
     const target = $('#' + (map[shot] || 'top'));
     if (!target) return;
     target.classList.add('shot-target');

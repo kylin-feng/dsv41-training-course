@@ -32,11 +32,16 @@
 | 02 RL 游乐场 | GRPO 的组内比较、advantage、策略更新 | 切组大小、全对组、格式奖励，看 reward hacking |
 | 03 多 Agent | 组长 / 写手 / 审查，奖金怎么分 | 拖难度、协作、窝工惩罚，切信用分配方式 |
 | 04 V4.1 拆解 | CED、CSA2、mHC、Engram、DSpark、FP4 KV | 点架构方块看解释 |
-| 05 研报 | 版本定位、效率账本、后训练、竞争定位、风险 | KV 成本计算器 |
-| 06 最小实验 | 一张四格表验证组队有没有用 | 配置清单、通过标准、避坑 |
-| 07 自测 | 五道题 | 即时判分与解释 |
+| 05 3D 实验室 | 训练工厂 token 传送带 + 三代模型 KV 内存墙 | 切 A/B 场景，拖拽旋转、滚轮/双指缩放，点平台和塔，改上下文与并发 |
+| 06 研报 | 版本定位、效率账本、后训练、竞争定位、风险 | KV 成本计算器 |
+| 07 最小实验 | 一张四格表验证组队有没有用 | 配置清单、通过标准、避坑 |
+| 08 自测 | 五道题 | 即时判分与解释 |
 
-### 三张关键截图
+### 关键截图
+
+![3D 实验室 · 训练工厂](assets/screenshots/3d-lab.png)
+
+![3D 实验室 · KV 内存墙](assets/screenshots/3d-kv.png)
 
 ![GRPO 游乐场](assets/screenshots/grpo.png)
 
@@ -76,6 +81,8 @@ index.html?shot=hero
 index.html?shot=grpo
 index.html?shot=team
 index.html?shot=v41
+index.html?shot=3d
+index.html?shot=3d&scene=kv
 index.html?shot=report
 index.html?shot=lab
 ```
@@ -100,6 +107,7 @@ dsv41-course/
 ├── index.html                 # 课件主体
 ├── styles.css                 # 全部样式
 ├── app.js                     # 交互：token / GRPO / 多 Agent / 架构 / 成本 / 测验
+├── lab3d.js                   # 3D 实验室：Canvas 渲染器、双场景、交互、shot / selftest
 ├── research-report.md         # 研报全文（Markdown）
 ├── README.md
 ├── LICENSE                    # 代码 MIT
@@ -112,7 +120,8 @@ dsv41-course/
         ├── team.png
         ├── v41.png
         ├── report.png
-        └── lab.png
+        ├── lab.png
+        └── 3d-lab.png
 ```
 
 ---
@@ -120,8 +129,8 @@ dsv41-course/
 ## 数据口径与边界
 
 - **官方事实**：参数、token 数、KV 大小、benchmark 数字来自 DeepSeek V4.1 技术报告与 HuggingFace 模型卡。
-- **推算**：KV 成本计算器按报告倍数推算，只算主 KV，不含激活、框架开销与碎片。
-- **示意**：token 概率、GRPO 奖励、多 Agent 分数、梯度噪声都是教学示意，不是真实训练日志。
+- **推算**：KV 成本计算器按报告倍数推算，只算主 KV，不含激活、框架开销与碎片。3D 内存墙按 1M = 10^6 token 计；80GB 单卡只作常见规格参照，不是报告结论。
+- **示意**：token 概率、GRPO 奖励、多 Agent 分数、梯度噪声、3D 工厂传送带都是教学示意，不是真实训练日志。
 - **preprint**：多 Agent RL 的论文结果多为预印本，未经独立复现；引用时保留 arXiv 编号。
 - **版权**：如果要用版权小说做微调，只做个人写作辅助/研究，不要商用或整段复刻。
 

@@ -1,5 +1,6 @@
 .viceme/
 viceme-dist/
+out/
 .DS_Store
 Thumbs.db
 *.log

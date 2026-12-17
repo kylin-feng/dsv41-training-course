@@ -7,6 +7,7 @@
 <meta name="description" content="从 DeepSeek V4.1 技术报告出发，用可交互实验讲清预训练、GRPO 强化学习、多 Agent 协作与最小验证方案。">
 <link rel="stylesheet" href="styles.css">
 <script src="app.js" defer></script>
+<script src="lab3d.js" defer></script>
 </head>
 <body>
 <a class="skip-link" href="#pipeline">跳到正文</a>
@@ -21,6 +22,7 @@
     <a href="#grpo">RL 游乐场</a>
     <a href="#team">多 Agent</a>
     <a href="#v41">V4.1 拆解</a>
+    <a href="#lab3d">3D 实验室</a>
     <a href="#report">研报</a>
     <a href="#lab">最小实验</a>
   </nav>
@@ -33,9 +35,10 @@
   <a href="#grpo" data-rail="grpo"><span>02</span><em>RL 游乐场</em></a>
   <a href="#team" data-rail="team"><span>03</span><em>多 Agent</em></a>
   <a href="#v41" data-rail="v41"><span>04</span><em>V4.1</em></a>
-  <a href="#report" data-rail="report"><span>05</span><em>研报</em></a>
-  <a href="#lab" data-rail="lab"><span>06</span><em>最小实验</em></a>
-  <a href="#quiz" data-rail="quiz"><span>07</span><em>自测</em></a>
+  <a href="#lab3d" data-rail="lab3d"><span>05</span><em>3D 实验室</em></a>
+  <a href="#report" data-rail="report"><span>06</span><em>研报</em></a>
+  <a href="#lab" data-rail="lab"><span>07</span><em>最小实验</em></a>
+  <a href="#quiz" data-rail="quiz"><span>08</span><em>自测</em></a>
 </aside>
 
 <main>
@@ -336,10 +339,259 @@
     </div>
   </section>
 
-  <!-- 05 REPORT -->
-  <section id="report" class="chapter report">
+  <!-- 05 3D LAB -->
+  <section id="lab3d" class="chapter lab3d" data-scene="factory" data-renderer="fallback" aria-labelledby="lab3d-title">
     <div class="chapter-head">
       <span class="chapter-num">05</span>
+      <div>
+        <p class="kicker">3D 实验室</p>
+        <h2 id="lab3d-title">token 怎么走，KV 怎么堆</h2>
+      </div>
+    </div>
+    <p class="takeaway">一条传送带，四个工位；一面内存墙，三代模型。拖一下视角，点一下平台，训练流程和上下文成本会同时变得具体。</p>
+
+    <div class="lab3d-selftest" id="lab3d-selftest" hidden>
+      <p class="lab3d-selftest-result" id="lab3d-selftest-result" role="status" aria-live="polite">3D SELFTEST RUNNING...</p>
+      <ol class="lab3d-selftest-log" id="lab3d-selftest-log"></ol>
+    </div>
+
+    <div class="lab3d-tabs" role="group" aria-label="切换 3D 场景">
+      <button class="lab3d-tab active" type="button" data-3d-scene="factory" aria-pressed="true">
+        <span class="lab3d-tab-key">A</span>
+        <span><b>训练工厂</b><em>读 / 学 / 练 / 教 · token 传送带</em></span>
+      </button>
+      <button class="lab3d-tab" type="button" data-3d-scene="kv" aria-pressed="false">
+        <span class="lab3d-tab-key">B</span>
+        <span><b>KV 内存墙</b><em>V4.1 / V4-Flash / V1 · 对数塔高</em></span>
+      </button>
+    </div>
+
+    <div class="lab3d-shell">
+      <div class="lab3d-stage-col">
+        <div class="lab3d-stage" id="lab3d-stage">
+          <canvas id="lab3d-canvas" class="lab3d-canvas" width="1120" height="630" tabindex="0" role="img"
+            aria-label="可交互 3D 场景。拖拽旋转，滚轮缩放，点击平台或塔查看解释。"></canvas>
+
+          <div class="lab3d-overlay" id="lab3d-overlay" aria-hidden="true">
+            <span class="lab3d-label" data-3d-label="station-read">01 读</span>
+            <span class="lab3d-label" data-3d-label="station-sft">02 学</span>
+            <span class="lab3d-label" data-3d-label="station-rl">03 练</span>
+            <span class="lab3d-label" data-3d-label="station-opd">04 教</span>
+            <span class="lab3d-tower-label" data-3d-label="tower-v41" data-tower="v41">
+              <b>V4.1-Flash</b><span>890 B/token</span><strong data-3d-total="v41">57.0 GB</strong>
+            </span>
+            <span class="lab3d-tower-label" data-3d-label="tower-v4flash" data-tower="v4flash">
+              <b>V4-Flash</b><span>3.56 KB/token</span><strong data-3d-total="v4flash">228 GB</strong>
+            </span>
+            <span class="lab3d-tower-label" data-3d-label="tower-v1" data-tower="v1">
+              <b>V1</b><span>389 KB/token</span><strong data-3d-total="v1">24.9 TB</strong>
+            </span>
+          </div>
+
+          <div class="lab3d-hud">
+            <span class="lab3d-badge" id="lab3d-status" data-state="running">RUNNING</span>
+            <span class="lab3d-camhint" id="lab3d-camhint">拖拽旋转 · 滚轮缩放</span>
+            <button class="lab3d-reset" id="lab3d-reset-view" type="button">重置视角</button>
+          </div>
+
+          <div class="lab3d-fallback" id="lab3d-fallback">
+            <p class="lab3d-fallback-note">静态图解 · Canvas 不可用或 JavaScript 未启用</p>
+            <div class="lab3d-fallback-grid">
+              <figure>
+                <svg viewBox="0 0 440 300" role="img" aria-label="静态图解 A：训练工厂，读 学 练 教 四个平台由 token 传送带串联">
+                  <rect width="440" height="300" fill="#fffdf8"/>
+                  <text x="20" y="26" font-family="Cascadia Code, Consolas, monospace" font-size="13" fill="#14161b">A / 训练工厂</text>
+                  <text x="20" y="42" font-family="Cascadia Code, Consolas, monospace" font-size="8.5" fill="#6b6f7a">静态图解 · token 从读走到教</text>
+
+                  <g stroke="#cfc9ba" stroke-width="1">
+                    <line x1="72" y1="192" x2="72" y2="214"/>
+                    <line x1="176" y1="192" x2="176" y2="214"/>
+                    <line x1="280" y1="192" x2="280" y2="214"/>
+                    <line x1="384" y1="192" x2="384" y2="214"/>
+                  </g>
+
+                  <g>
+                    <rect x="34" y="126" width="76" height="66" fill="#fffdf8" stroke="#14161b"/>
+                    <text x="72" y="158" text-anchor="middle" font-family="Songti SC, SimSun, serif" font-size="19" fill="#14161b">读</text>
+                    <text x="72" y="172" text-anchor="middle" font-family="Cascadia Code, Consolas, monospace" font-size="7.5" fill="#6b6f7a">预训练</text>
+                    <text x="72" y="184" text-anchor="middle" font-family="Cascadia Code, Consolas, monospace" font-size="7.5" fill="#1f3bff">45T</text>
+                  </g>
+                  <g>
+                    <rect x="138" y="126" width="76" height="66" fill="#fffdf8" stroke="#14161b"/>
+                    <text x="176" y="158" text-anchor="middle" font-family="Songti SC, SimSun, serif" font-size="19" fill="#14161b">学</text>
+                    <text x="176" y="172" text-anchor="middle" font-family="Cascadia Code, Consolas, monospace" font-size="7.5" fill="#6b6f7a">SFT</text>
+                    <text x="176" y="184" text-anchor="middle" font-family="Cascadia Code, Consolas, monospace" font-size="7.5" fill="#1f3bff">对齐</text>
+                  </g>
+                  <g>
+                    <rect x="242" y="126" width="76" height="66" fill="#fffdf8" stroke="#14161b"/>
+                    <text x="280" y="158" text-anchor="middle" font-family="Songti SC, SimSun, serif" font-size="19" fill="#14161b">练</text>
+                    <text x="280" y="172" text-anchor="middle" font-family="Cascadia Code, Consolas, monospace" font-size="7.5" fill="#6b6f7a">RL</text>
+                    <text x="280" y="184" text-anchor="middle" font-family="Cascadia Code, Consolas, monospace" font-size="7.5" fill="#1f3bff">GRPO</text>
+                  </g>
+                  <g>
+                    <rect x="346" y="126" width="76" height="66" fill="#fffdf8" stroke="#14161b"/>
+                    <text x="384" y="158" text-anchor="middle" font-family="Songti SC, SimSun, serif" font-size="19" fill="#14161b">教</text>
+                    <text x="384" y="172" text-anchor="middle" font-family="Cascadia Code, Consolas, monospace" font-size="7.5" fill="#6b6f7a">OPD</text>
+                    <text x="384" y="184" text-anchor="middle" font-family="Cascadia Code, Consolas, monospace" font-size="7.5" fill="#1f3bff">40+ teacher</text>
+                  </g>
+
+                  <rect x="24" y="214" width="392" height="12" fill="#14161b"/>
+                  <g fill="#1f3bff">
+                    <rect x="44" y="217" width="6" height="6"/>
+                    <rect x="84" y="217" width="6" height="6"/>
+                    <rect x="164" y="217" width="6" height="6"/>
+                    <rect x="204" y="217" width="6" height="6"/>
+                    <rect x="284" y="217" width="6" height="6"/>
+                    <rect x="324" y="217" width="6" height="6"/>
+                    <rect x="364" y="217" width="6" height="6"/>
+                  </g>
+                  <g fill="#ff5a1f">
+                    <rect x="124" y="217" width="6" height="6"/>
+                    <rect x="244" y="217" width="6" height="6"/>
+                  </g>
+                  <g fill="#f3f0e7" font-family="Cascadia Code, Consolas, monospace" font-size="8">
+                    <text x="140" y="223">&gt;</text>
+                    <text x="260" y="223">&gt;</text>
+                    <text x="350" y="223">&gt;</text>
+                  </g>
+                  <text x="24" y="246" font-family="Cascadia Code, Consolas, monospace" font-size="7.5" fill="#6b6f7a">传送带方向 →</text>
+                </svg>
+                <figcaption>训练工厂 · 读 / 学 / 练 / 教</figcaption>
+              </figure>
+
+              <figure>
+                <svg viewBox="0 0 440 300" role="img" aria-label="静态图解 B：KV 内存墙，三座塔按对数尺度显示 1M 乘 64 并发的 KV 占用">
+                  <rect width="440" height="300" fill="#fffdf8"/>
+                  <text x="20" y="26" font-family="Cascadia Code, Consolas, monospace" font-size="13" fill="#14161b">B / KV 内存墙</text>
+                  <text x="20" y="42" font-family="Cascadia Code, Consolas, monospace" font-size="8.5" fill="#6b6f7a">静态图解 · 1M × 64 · 对数尺度</text>
+
+                  <line x1="50" y1="250" x2="410" y2="250" stroke="#14161b" stroke-width="1"/>
+                  <line x1="50" y1="250" x2="50" y2="50" stroke="#14161b" stroke-width="1"/>
+                  <g font-family="Cascadia Code, Consolas, monospace" font-size="8" fill="#6b6f7a" text-anchor="end">
+                    <text x="46" y="224">100MB</text>
+                    <text x="46" y="195.9">1GB</text>
+                    <text x="46" y="167.3">10GB</text>
+                    <text x="46" y="138.7">100GB</text>
+                    <text x="46" y="110.1">1TB</text>
+                    <text x="46" y="81.6">10TB</text>
+                    <text x="46" y="53">100TB</text>
+                  </g>
+                  <g stroke="#cfc9ba" stroke-width="1">
+                    <line x1="50" y1="221.4" x2="410" y2="221.4"/>
+                    <line x1="50" y1="192.9" x2="410" y2="192.9"/>
+                    <line x1="50" y1="164.3" x2="410" y2="164.3"/>
+                    <line x1="50" y1="135.7" x2="410" y2="135.7"/>
+                    <line x1="50" y1="107.1" x2="410" y2="107.1"/>
+                    <line x1="50" y1="78.6" x2="410" y2="78.6"/>
+                  </g>
+                  <line x1="50" y1="138.5" x2="410" y2="138.5" stroke="#ff5a1f" stroke-width="1.5" stroke-dasharray="5 4"/>
+                  <text x="408" y="134" text-anchor="end" font-family="Cascadia Code, Consolas, monospace" font-size="8" fill="#ff5a1f">80GB 墙（示意）</text>
+
+                  <rect x="90" y="142.8" width="60" height="107.2" fill="#1f3bff"/>
+                  <rect x="190" y="125.5" width="60" height="124.5" fill="#8f93a3"/>
+                  <rect x="290" y="67.7" width="60" height="182.3" fill="#ff5a1f"/>
+
+                  <g font-family="Cascadia Code, Consolas, monospace" font-size="9" fill="#14161b" text-anchor="middle">
+                    <text x="120" y="136">57.0 GB</text>
+                    <text x="220" y="118.5">228 GB</text>
+                    <text x="320" y="60.7">24.9 TB</text>
+                  </g>
+                  <g font-family="Microsoft YaHei, PingFang SC, sans-serif" font-size="10" fill="#14161b" text-anchor="middle">
+                    <text x="120" y="266">V4.1-Flash</text>
+                    <text x="220" y="266">V4-Flash</text>
+                    <text x="320" y="266">V1</text>
+                  </g>
+                  <g font-family="Cascadia Code, Consolas, monospace" font-size="8" fill="#6b6f7a" text-anchor="middle">
+                    <text x="120" y="278">890 B</text>
+                    <text x="220" y="278">3.56 KB</text>
+                    <text x="320" y="278">389 KB</text>
+                  </g>
+                  <text x="50" y="292" font-family="Cascadia Code, Consolas, monospace" font-size="7.5" fill="#6b6f7a">塔高为对数尺度；数值为 1M × 64</text>
+                </svg>
+                <figcaption>KV 内存墙 · 1M × 64 并发</figcaption>
+              </figure>
+            </div>
+          </div>
+        </div>
+        <p class="lab3d-caption" id="lab3d-caption">训练工厂：四个平台 01 读 → 02 学 → 03 练 → 04 教。当前选中「读」。</p>
+      </div>
+
+      <aside class="lab3d-side">
+        <div class="lab3d-controls" id="lab3d-panel-factory">
+          <div class="lab3d-control-head">
+            <h3>工厂控制台</h3>
+            <button class="lab3d-run" id="lab3d-run" type="button" aria-pressed="true"><span id="lab3d-run-label">暂停</span></button>
+          </div>
+          <label class="lab3d-range" for="lab3d-speed">
+            <span class="lab3d-range-label">传送带速度 <output id="lab3d-speed-out" for="lab3d-speed">5</output></span>
+            <input id="lab3d-speed" type="range" min="1" max="10" step="1" value="5">
+          </label>
+          <div class="lab3d-station-buttons" role="group" aria-label="选择平台">
+            <button type="button" data-3d-station="read" aria-pressed="true" class="active"><span>01</span>读</button>
+            <button type="button" data-3d-station="sft" aria-pressed="false"><span>02</span>学</button>
+            <button type="button" data-3d-station="rl" aria-pressed="false"><span>03</span>练</button>
+            <button type="button" data-3d-station="opd" aria-pressed="false"><span>04</span>教</button>
+          </div>
+          <p class="fineprint">点击 3D 平台或这里的按钮，查看这个工位在训练流程里做什么。</p>
+        </div>
+
+        <div class="lab3d-controls" id="lab3d-panel-kv" hidden>
+          <div class="lab3d-control-head">
+            <h3>内存墙比例尺</h3>
+            <span class="lab3d-unit">塔高 = 对数</span>
+          </div>
+          <label class="lab3d-range" for="lab3d-ctx">
+            <span class="lab3d-range-label">上下文 <output id="lab3d-ctx-out" for="lab3d-ctx">1M</output></span>
+            <input id="lab3d-ctx" type="range" min="0" max="4" step="1" value="4">
+          </label>
+          <div class="lab3d-ticks" aria-hidden="true"><span>64K</span><span>128K</span><span>256K</span><span>512K</span><span>1M</span></div>
+          <label class="lab3d-range" for="lab3d-conc">
+            <span class="lab3d-range-label">并发 <output id="lab3d-conc-out" for="lab3d-conc">64</output></span>
+            <input id="lab3d-conc" type="range" min="0" max="4" step="1" value="3">
+          </label>
+          <div class="lab3d-ticks" aria-hidden="true"><span>1</span><span>8</span><span>32</span><span>64</span><span>128</span></div>
+
+          <div class="lab3d-readouts" role="group" aria-label="三代模型的 KV 占用">
+            <button class="lab3d-readout active" type="button" data-3d-tower="v41" aria-pressed="true">
+              <span class="lab3d-readout-head"><i class="lab3d-dot"></i><b>V4.1-Flash</b><em>890 B/token</em></span>
+              <span class="lab3d-readout-value" id="lab3d-readout-v41">57.0 GB</span>
+              <span class="lab3d-readout-cards" id="lab3d-cards-v41">1 张 80GB 卡</span>
+            </button>
+            <button class="lab3d-readout" type="button" data-3d-tower="v4flash" aria-pressed="false">
+              <span class="lab3d-readout-head"><i class="lab3d-dot"></i><b>V4-Flash</b><em>3.56 KB/token</em></span>
+              <span class="lab3d-readout-value" id="lab3d-readout-v4flash">228 GB</span>
+              <span class="lab3d-readout-cards" id="lab3d-cards-v4flash">3 张 80GB 卡</span>
+            </button>
+            <button class="lab3d-readout" type="button" data-3d-tower="v1" aria-pressed="false">
+              <span class="lab3d-readout-head"><i class="lab3d-dot"></i><b>V1</b><em>389 KB/token</em></span>
+              <span class="lab3d-readout-value" id="lab3d-readout-v1">24.9 TB</span>
+              <span class="lab3d-readout-cards" id="lab3d-cards-v1">312 张 80GB 卡</span>
+            </button>
+          </div>
+          <p class="fineprint">80GB 单卡是常见规格，只作“内存墙”参照，不是报告结论。</p>
+        </div>
+
+        <div class="lab3d-detail" id="lab3d-detail" aria-live="polite">
+          <p class="lab3d-detail-kicker" id="lab3d-detail-kicker">工位 01 / 预训练</p>
+          <h3 id="lab3d-detail-title">读：把 45T token 读一遍</h3>
+          <p id="lab3d-detail-body">模型先读 45 万亿个多模态 token，只练一件事：给定前文，猜下一个 token。语言、常识、代码、世界知识在这一步进来。</p>
+          <ul id="lab3d-detail-points">
+            <li>45T 多模态 token，文本 : 多模态 = 7 : 1</li>
+            <li>64K 序列起步，34T token 时扩到 1M</li>
+            <li>batch 100.6M token，Muon + AdamW</li>
+          </ul>
+          <p class="fineprint" id="lab3d-detail-src">来源：V4.1 技术报告 §3；research-report.md 第 98–105 行。</p>
+        </div>
+      </aside>
+    </div>
+
+    <p class="fineprint lab3d-fine">数据：890 B / 3.56 KB / 389 KB 每 token × 上下文 × 并发 ÷ 10^9。按 1M = 10^6 token 计；只算主 KV，不含激活与框架开销。V1 为量级示意。</p>
+  </section>
+
+  <!-- 06 REPORT -->
+  <section id="report" class="chapter report">
+    <div class="chapter-head">
+      <span class="chapter-num">06</span>
       <div>
         <p class="kicker">研报分析</p>
         <h2>效率优先的一次后训练升级</h2>
@@ -366,11 +618,11 @@
           <div class="cost-controls">
             <label for="ctx">上下文
               <select id="ctx">
-                <option value="65536">64K</option>
-                <option value="131072">128K</option>
-                <option value="262144">256K</option>
-                <option value="524288">512K</option>
-                <option value="1048576" selected>1M</option>
+                <option value="64000">64K</option>
+                <option value="128000">128K</option>
+                <option value="256000">256K</option>
+                <option value="512000">512K</option>
+                <option value="1000000" selected>1M</option>
               </select>
             </label>
             <label for="concurrency">并发
@@ -457,10 +709,10 @@
     </div>
   </section>
 
-  <!-- 06 LAB -->
+  <!-- 07 LAB -->
   <section id="lab" class="chapter">
     <div class="chapter-head">
-      <span class="chapter-num">06</span>
+      <span class="chapter-num">07</span>
       <div>
         <p class="kicker">最小实验</p>
         <h2>一张四格表，验证组队有没有用</h2>
@@ -531,10 +783,10 @@
     </div>
   </section>
 
-  <!-- 07 QUIZ -->
+  <!-- 08 QUIZ -->
   <section id="quiz" class="chapter">
     <div class="chapter-head">
-      <span class="chapter-num">07</span>
+      <span class="chapter-num">08</span>
       <div>
         <p class="kicker">自测</p>
         <h2>五道题，检查你是不是真懂了</h2>
